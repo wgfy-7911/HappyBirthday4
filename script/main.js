@@ -32,9 +32,9 @@ let isPlaying = false;
 let timeline = null;
 let slideDuration = 3.2;
 
-// ===== 结尾幕自动跳转：5 秒内不点「还有一点点东西」就自动进入下一页 =====
+// ===== 结尾幕自动跳转：6 秒内不点「还有一点点东西」就自动进入下一页 =====
 // 结尾幕的按钮不是唯一入口：倒计时结束仍未点击则自动跳到奶龙页（photos-scene/index.html）
-const AUTO_JUMP_SECONDS = 5;
+const AUTO_JUMP_SECONDS = 6;
 let autoJumpTimer = null;
 let autoJumpHint = null;
 
@@ -434,7 +434,7 @@ const animationTimeline = () => {
       if (replayBtn) replayBtn.style.pointerEvents = "auto";
       const christmasBtn = document.getElementById("toChristmas");
       if (christmasBtn) christmasBtn.style.pointerEvents = "auto";
-      // 5 秒内没人点「还有一点点东西」就自动跳到奶龙页
+      // 6 秒内没人点「还有一点点东西」就自动跳到奶龙页
       startAutoJump();
     }
   });
@@ -486,8 +486,9 @@ const animationTimeline = () => {
       { scale: 1.4, rotationY: 150 },
       { scale: 1, rotationY: 0, color: "#ff69b4", ease: Expo.easeOut }, 0.1, "party")
     .from(".wish h5", 0.5, { opacity: 0, y: 10, skewX: "-15deg" }, "party")
-    .staggerTo(".eight svg", 1.5, {
+    .staggerTo(".eight svg", 0.6, {
       visibility: "visible", opacity: 0, scale: 80, repeat: 3, repeatDelay: 1.1
+      // .eight duration 改为 0.6（爆炸已隐藏，不影响视觉）
     }, 0.3)
     .call(function () { if (typeof stopAutoFireworks === "function") stopAutoFireworks(); })
     .to(".six", 0.5, { opacity: 0, y: 30, zIndex: "-1" });
