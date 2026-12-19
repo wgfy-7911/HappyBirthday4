@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>奶龙页</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1a0b12; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background:
+      radial-gradient(circle at 50% 32%, rgba(255, 178, 92, 0.28), transparent 55%),
+      radial-gradient(circle at 15% 85%, rgba(214, 46, 62, 0.35), transparent 50%),
+      radial-gradient(circle at 85% 80%, rgba(255, 140, 60, 0.22), transparent 50%),
+      linear-gradient(160deg, #2a0d18 0%, #3d1220 45%, #1a0a10 100%);
+  }
+  /* 背景光点 */
+  .spark {
+    position: absolute; width: 3px; width: 3px; height: 3px; border-radius: 50%;
+    background: rgba(255, 220, 150, 0.8);
+    box-shadow: 0 0 8px 2px rgba(255, 200, 110, 0.5);
+    animation: twinkle linear infinite;
+    pointer-events: none;
+  }
+  @keyframes twinkle { 0%,100% { opacity: 0.15; } 50% { opacity: 0.9; } }
+
+  #stage { position: absolute; inset: 0; }
+
+  .card {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: var(--cardW); height: var(--cardH);
+    --cardW: min(50vh, 74vw);
+    --cardH: min(66vh, 84vw);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+    will-change: transform, opacity;
+    pointer-events: none;
+  }
+  .card img, .card video {
+    max-width: 100%; max-height: 100%;
+    object-fit: contain;
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.55), 0 0 0 2px rgba(255, 220, 160, 0.25);
+    display: block;
+  }
+  .card video { background: #fff; }
+
+  /* 控制条 */
+  #bar {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+    display: flex; gap: 10px; align-items: center; z-index: 9999;
+  }
+  #bar button {
+    font-family: inherit; font-size: 13px;
+    padding: 7px 16px; border-radius: 999px; cursor: pointer;
+    color: #ffe6bf; border: 1px solid rgba(255, 205, 130, 0.5);
+    background: rgba(40, 12, 20, 0.65); backdrop-filter: blur(6px);
+    transition: background .2s, transform .2s;
+  }
+  #bar button:hover { background: rgba(120, 35, 50, 0.8); transform: translateY(-1px); }
+  #bar button:disabled { opacity: .4; cursor: default; transform: none; }
+  #status { color: rgba(255, 220, 170, 0.7); font-size: 12px; letter-spacing: .05em; }
+
+  /* 跳转遮罩：倒数结束后进入圣诞树页 */
+  #jumpOverlay {
+    position: absolute; inset: 0; z-index: 10000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px;
+    background: radial-gradient(circle at 50% 45%, rgba(70, 20, 35, 0.82), rgba(20, 8, 14, 0.95));
+    opacity: 0; pointer-events: none;
+    transition: opacity .6s ease;
+  }
+  #jumpOverlay.show { opacity: 1; pointer-events: auto; }
+  #jumpTitle {
+    color: #ffe6bf; font-size: 20px; letter-spacing: .12em;
+    text-shadow: 0 0 18px rgba(255, 180, 90, 0.55);
+  }
+  #jumpCount {
+    color: #ffb347; font-size: 60px; font-weight: 700; line-height: 1;
+    text-shadow: 0 0 26px rgba(255, 160, 60, 0.75);
+  }
+  #jumpBtn {
+    font-family: inherit; font-size: 15px; cursor: pointer;
+    padding: 10px 30px; border-radius: 999px;
+    color: #fff2d8; border: 1px solid rgba(255, 190, 110, 0.6);
+    background: rgba(150, 45, 60, 0.55); backdrop-filter: blur(6px);
+    transition: background .2s, transform .2s;
+  }
+  #jumpBtn:hover { background: rgba(190, 60, 78, 0.75); transform: translateY(-1px); }
+
+  /* 祝福语：屏幕中央 */
+  #blessing {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%) scale(.94);
+    width: min(88vw, 44rem);
+    padding: 1.1em 1.5em;
+    text-align: center;
+    font-family: "STKaiti", "KaiTi", "Microsoft YaHei", "PingFang SC", serif;
+    font-size: clamp(1.15rem, 4.2vw, 2rem);
+    line-height: 1.9;
+    letter-spacing: .06em;
+    color: #ffe9c4;
+    text-shadow: 0 0 22px rgba(255, 186, 92, .55), 0 2px 12px rgba(0, 0, 0, .6);
+    background: radial-gradient(circle at 50% 45%, rgba(76, 24, 40, .86), rgba(26, 8, 14, .55));
+    border: 1px solid rgba(255, 214, 150, .3);
+    border-radius: 18px;
+    box-shadow: 0 14px 50px rgba(0, 0, 0, .5);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 900;
+    transition: opacity .45s ease, transform .45s ease;
+  }
+  #blessing.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+</style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <div id="blessing"></div>
+
+  <div id="jumpOverlay">
+    <div id="jumpTitle">还有一点点东西…</div>
+    <div id="jumpCount">3</div>
+    <button id="jumpBtn">立即前往</button>
+  </div>
+
+  <div id="bar">
+    <button id="replay">↻ 重播本幕</button>
+    <span id="status">准备中…</span>
+  </div>
+
+<script>
+/* ================= 可调参数 ================= */
+const CONFIG = {
+  speed: 1.08,           // 全局速度倍率（>1 更快）。所有时长按 基准/speed 折算，视频同步倍速播放。原 1.2 × 0.9
+  flyDuration: 800,     // 飞入时长 ms（基准值）
+  holdMs: 600,          // 每张正中停留 ms（基准值）
+  firstHoldExtraMs: 200,// 第一张额外多停 ms（实际值，不随 speed 折算）
+  lastHoldMs: 5000,     // 最后一张正中停留 ms（基准值，对应视频 5.04s）
+  shrinkDuration: 650,  // 缩到角落时长 ms（基准值）
+  startDelay: 500,      // 开场延迟 ms（基准值）
+  blessingMs: 4000,     // 祝福语停留 ms（实际值）
+  blessingFadeMs: 450,  // 祝福语淡出 ms（实际值）
+  nextPage: "../wish/index.html",  // 结束后自动跳到许愿幕
+  countdown: 3,         // 跳转倒计时秒数
+  // 祝福语已按需求删除（保留空数组，播放循环据此跳过）
+  blessings: [],
+  imgs: [
+    "media/photo-1.jpg",
+    "media/photo-2.jpg",
+    "media/photo-3.jpg",
+    "media/photo-4.jpg",
+    "media/photo-5.jpg",
+    "media/photo-6.jpg",
+    "media/photo-7.jpg",
+    { src: "media/clip.mp4", video: true }  // 第 8 张：双手捧腹大笑视频
+  ]
+};
+/* ============================================ */
+
+// 按 speed 折算实际时长
+const T = {
+  fly:      Math.round(CONFIG.flyDuration / CONFIG.speed),
+  hold:     Math.round(CONFIG.holdMs / CONFIG.speed),
+  firstHold: Math.round(CONFIG.holdMs / CONFIG.speed) + CONFIG.firstHoldExtraMs,
+  lastHold: Math.round(CONFIG.lastHoldMs / CONFIG.speed),
+  shrink:   Math.round(CONFIG.shrinkDuration / CONFIG.speed),
+  start:    Math.round(CONFIG.startDelay / CONFIG.speed)
+};
+
+const stage = document.getElementById('stage');
+const blessingEl = document.getElementById('blessing');
+const statusEl = document.getElementById('status');
+const replayBtn = document.getElementById('replay');
+const jumpOverlay = document.getElementById('jumpOverlay');
+const jumpCount = document.getElementById('jumpCount');
+const jumpBtn = document.getElementById('jumpBtn');
+let playing = false;
+let countdownTimer = null;
+
+// 背景光点
+for (let i = 0; i < 36; i++) {
+  const s = document.createElement('div');
+  s.className = 'spark';
+  s.style.left = Math.random() * 100 + '%';
+  s.style.top = Math.random() * 100 + '%';
+  s.style.animationDuration = (2 + Math.random() * 3).toFixed(2) + 's';
+  s.style.animationDelay = (-Math.random() * 3).toFixed(2) + 's';
+  stage.appendChild(s);
+}
+
+const cards = CONFIG.imgs.map(item => {
+  const isVideo = typeof item === 'object' && item.video;
+  const src = typeof item === 'object' ? item.src : item;
+  const d = document.createElement('div');
+  d.className = 'card';
+  let el;
+  if (isVideo) {
+    el = document.createElement('video');
+    el.src = src;
+    el.autoplay = false;      // 飞入正中后再播，避免飞入过程就开始动
+    el.loop = true;
+    el.muted = true;          // 必须静音，否则浏览器禁止自动播放
+    el.playsInline = true;
+    el.setAttribute('playsinline', '');
+    el.setAttribute('webkit-playsinline', '');
+    el.preload = 'auto';
+    el.playbackRate = CONFIG.speed;  // 视频同步倍速，保证在停留期内播完整段
+    d.appendChild(el);
+  } else {
+    el = document.createElement('img');
+    el.src = src;
+    el.alt = src;
+    d.appendChild(el);
+  }
+  stage.appendChild(d);
+  d.dataset.isVideo = isVideo ? '1' : '0';
+  return d;
+});
+
+const delay = ms => new Promise(r => setTimeout(r, ms));
+
+// 固化终态，避免 fill:forwards 累积
+async function animateTo(el, frames, opts) {
+  const a = el.animate(frames, opts);
+  await a.finished;
+  const last = frames[frames.length - 1];
+  for (const k of ['transform', 'opacity']) {
+    if (k in last) el.style[k] = last[k];
+  }
+  a.cancel();
+}
+
+// 飞入起点：四周交替 + 轻微旋转
+function flyFrom(i) {
+  const W = window.innerWidth, H = window.innerHeight;
+  const dirs = [
+    { x: -W * 0.85, y: -H * 0.35, r: -28 },
+    { x:  W * 0.85, y: -H * 0.30, r:  28 },
+    { x: -W * 0.85, y:  H * 0.35, r:  22 },
+    { x:  W * 0.85, y:  H * 0.30, r: -22 }
+  ];
+  const d = dirs[i % 4];
+  const jx = (Math.random() - 0.5) * 60, jy = (Math.random() - 0.5) * 60;
+  return { x: d.x + jx, y: d.y + jy, r: d.r };
+}
+
+// 角落槽位（相对屏幕中心），底部排列；窄屏两行
+function cornerSlot(i) {
+  const W = window.innerWidth, H = window.innerHeight;
+  const cols = W < 620 ? 4 : 8;
+  const col = i % cols, row = Math.floor(i / cols);
+  const usable = W * 0.90;
+  const gapX = usable / cols;
+  const x = (col - (cols - 1) / 2) * gapX;
+  const baseY = H / 2 - (W < 620 ? 78 : 92);
+  const gapY = W < 620 ? 96 : 0;
+  const y = baseY + row * gapY;
+  const r = (col - (cols - 1) / 2) * 1.6;
+  const s = (W < 620 ? 0.155 : 0.205);
+  return { x, y, r, s };
+}
+
+function reset() {
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+  jumpOverlay.classList.remove('show');
+  blessingEl.classList.remove('show');
+  blessingEl.textContent = '';
+  cards.forEach(c => {
+    c.getAnimations().forEach(a => a.cancel());
+    c.style.transform = 'translate(-50%, -50%) scale(0.3)';
+    c.style.opacity = '0';
+    c.style.zIndex = '1';
+    const v = c.querySelector('video');
+    if (v) { v.pause(); v.currentTime = 0; }
+  });
+}
+
+// 屏幕中央显示一句祝福语
+async function showBlessing(text) {
+  blessingEl.textContent = text;
+  blessingEl.classList.add('show');
+  await delay(CONFIG.blessingMs);
+  blessingEl.classList.remove('show');
+  await delay(CONFIG.blessingFadeMs); // 等淡出完成再走下一张
+}
+
+// 结束后倒计时跳转下一幕
+function startCountdown() {
+  let n = CONFIG.countdown;
+  jumpCount.textContent = String(n);
+  jumpOverlay.classList.add('show');
+  countdownTimer = setInterval(function () {
+    n -= 1;
+    if (n <= 0) {
+      clearInterval(countdownTimer); countdownTimer = null;
+      location.href = CONFIG.nextPage;
+      return;
+    }
+    jumpCount.textContent = String(n);
+  }, 1000);
+}
+
+jumpBtn.addEventListener('click', function () {
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+  location.href = CONFIG.nextPage;
+});
+
+async function play() {
+  if (playing) return;
+  playing = true;
+  replayBtn.disabled = true;
+  reset();
+  await delay(T.start);
+
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i];
+    c.style.zIndex = String(20 + i); // 当前飞入的图在最上层
+    statusEl.textContent = `第 ${i + 1} / ${cards.length} 张${i === cards.length - 1 ? '（停留久一点）' : ''}`;
+
+    const f = flyFrom(i);
+    await animateTo(c, [
+      { transform: `translate(calc(-50% + ${f.x}px), calc(-50% + ${f.y}px)) scale(0.35) rotate(${f.r}deg)`, opacity: 0 },
+      { transform: 'translate(-50%, -50%) scale(1) rotate(0deg)', opacity: 1 }
+    ], { duration: T.fly, easing: 'cubic-bezier(.18,.82,.25,1)' });
+
+    // 飞到正中后才开始播视频，让完整动作在停留期里展开
+    const v = c.querySelector('video');
+    if (v) {
+      v.currentTime = 0;
+      v.playbackRate = CONFIG.speed;
+      const p = v.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+
+    await delay(i === cards.length - 1 ? T.lastHold : (i === 0 ? T.firstHold : T.hold));
+
+    const s = cornerSlot(i);
+    // 缩到角落时暂停视频，避免动作回跳
+    if (v) v.pause();
+    await animateTo(c, [
+      { transform: 'translate(-50%, -50%) scale(1) rotate(0deg)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${s.x}px), calc(-50% + ${s.y}px)) scale(${s.s}) rotate(${s.r}deg)`, opacity: 1 }
+    ], { duration: T.shrink, easing: 'cubic-bezier(.4,0,.2,1)' });
+
+    c.style.zIndex = String(1 + i); // 落位后降低层级
+
+    // 第 1~6 张播完后各接一句祝福语（屏幕中央）
+    if (i < CONFIG.blessings.length) {
+      statusEl.textContent = `祝福语 ${i + 1} / ${CONFIG.blessings.length}`;
+      await showBlessing(CONFIG.blessings[i]);
+    }
+  }
+
+  statusEl.textContent = '本幕播放完成';
+  playing = false;
+  replayBtn.disabled = false;
+  startCountdown();
+}
+
+replayBtn.addEventListener('click', play);
+
+// 预加载完成后自动播放
+function preload(item) {
+  return new Promise(res => {
+    const isVideo = typeof item === 'object' && item.video;
+    const src = typeof item === 'object' ? item.src : item;
+    if (isVideo) {
+      const v = document.createElement('video');
+      v.preload = 'auto';
+      v.muted = true;
+      v.src = src;
+      v.onloadeddata = v.onerror = res;
+      v.load();
+    } else {
+      const im = new Image();
+      im.onload = im.onerror = res;
+      im.src = src;
+    }
+  });
+}
+Promise.all(CONFIG.imgs.map(preload)).then(() => play());
+</script>
+</body>
+</html>
